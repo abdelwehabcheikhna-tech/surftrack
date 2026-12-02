@@ -1,0 +1,13 @@
+# Base de données locale (sessions des utilisateurs) : jamais publiée
+*.db
+*.db-journal
+
+# Python
+__pycache__/
+*.pyc
+
+# Système / éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

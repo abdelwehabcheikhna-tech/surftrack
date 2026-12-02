@@ -1,0 +1,11 @@
+{
+  "name": "SurfTrack – Surfrider",
+  "short_name": "SurfTrack",
+  "description": "Suivre l'activité des surfeurs et leur exposition au milieu",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f7fa",
+  "theme_color": "#0a6fb8",
+  "lang": "fr",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

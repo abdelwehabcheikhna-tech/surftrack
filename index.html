@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SurfTrack – Surfrider</title>
+  <meta name="description" content="Suivre l'activité des surfeurs et leur exposition au milieu – Nuit de l'Info 2020, sujet Surfrider">
+  <meta name="theme-color" content="#0a6fb8">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🌊</span>
+      <div>
+        <h1>SurfTrack</h1>
+        <p class="tagline">Surfe, partage, protège l'océan</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span id="syncStatus" class="sync" role="status">…</span>
+      <button id="profileBtn" class="ghost" aria-label="Mon profil">👤 <span id="profileName">Profil</span></button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="conditions" role="tab">🌤️ Conditions</button>
+    <button class="tab" data-view="session" role="tab">🏄 Session</button>
+    <button class="tab" data-view="suivi" role="tab">📈 Mon suivi <span id="healthBadge" class="pill hidden">!</span></button>
+    <button class="tab" data-view="surfrider" role="tab">🔬 Surfrider</button>
+  </nav>
+
+  <main>
+    <!-- ============ CONDITIONS (avant-session) ============ -->
+    <section id="view-conditions" class="view active">
+      <div class="card">
+        <h2>Où surfer aujourd'hui ?</h2>
+        <div class="row">
+          <label class="grow">Spot
+            <select id="condSpot"></select>
+          </label>
+          <button id="nearestBtn" class="secondary">📍 Le plus proche</button>
+        </div>
+      </div>
+      <div id="condResult" class="card">
+        <p class="muted">Choisis un spot pour voir la houle, le vent, la marée et la température de l'eau.</p>
+      </div>
+      <div class="card">
+        <h3>Prévisions 24 h</h3>
+        <div class="chart-box"><canvas id="condChart"></canvas></div>
+      </div>
+      <button id="goSurfBtn" class="primary big">🏄 J'y vais ! Démarrer ma session</button>
+    </section>
+
+    <!-- ============ SESSION ============ -->
+    <section id="view-session" class="view">
+      <div id="sessionIdle" class="card">
+        <h2>Nouvelle session</h2>
+        <div class="row">
+          <label class="grow">Spot <select id="sessSpot"></select></label>
+          <label class="grow">Activité
+            <select id="sessSport">
+              <option>Surf</option><option>Bodyboard</option><option>Longboard</option>
+              <option>Kitesurf</option><option>Windsurf</option><option>Stand-up paddle</option>
+              <option>Nage / baignade</option>
+            </select>
+          </label>
+        </div>
+        <button id="startBtn" class="primary big">▶️ Je me mets à l'eau</button>
+        <button id="manualBtn" class="ghost">✍️ Saisir une session passée</button>
+      </div>
+
+      <div id="sessionActive" class="card hidden center">
+        <p class="muted">Session en cours à</p>
+        <h2 id="activeSpot"></h2>
+        <div id="timer" class="timer">00:00:00</div>
+        <p class="muted">Profite ! On s'occupe de noter l'heure et la durée.</p>
+        <button id="stopBtn" class="danger big">⏹️ Je sors de l'eau</button>
+        <button id="cancelBtn" class="ghost">Annuler la session</button>
+      </div>
+
+      <form id="debrief" class="card hidden">
+        <h2>Debrief express <span class="muted small">(≈ 30 s)</span></h2>
+
+        <fieldset>
+          <legend>⏱️ Ma session</legend>
+          <div class="row">
+            <label>Date <input type="date" id="fDate" required></label>
+            <label>Début <input type="time" id="fStart" required></label>
+            <label>Fin <input type="time" id="fEnd" required></label>
+          </div>
+          <div class="row">
+            <label class="grow">Spot <select id="fSpot"></select></label>
+            <label class="grow">Activité <select id="fSport"></select></label>
+          </div>
+          <p class="muted small">Durée : <strong id="fDuration">–</strong></p>
+        </fieldset>
+
+        <fieldset>
+          <legend>👥 Fréquentation du spot</legend>
+          <div class="steppers" id="freqSteppers"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>🧴 Produits utilisés aujourd'hui</legend>
+          <div class="chips" id="produitsChips"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>🗑️ Déchets observés</legend>
+          <div class="chips single" id="dechetsLevel"></div>
+          <div class="chips" id="dechetsTypes"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>💧 Qualité de l'eau observée</legend>
+          <div class="chips" id="eauChips"></div>
+        </fieldset>
+
+        <label>📝 Remarque (facultatif)
+          <textarea id="fNotes" rows="2" placeholder="Rejet d'eau, mousse suspecte, objet dangereux…"></textarea>
+        </label>
+
+        <div class="row">
+          <button type="submit" class="primary big grow">✅ Enregistrer</button>
+          <button type="button" id="debriefCancel" class="ghost">Annuler</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============ MON SUIVI ============ -->
+    <section id="view-suivi" class="view">
+      <div id="healthPrompts"></div>
+      <div class="kpis" id="myKpis"></div>
+      <div class="card">
+        <h3>🏅 Mes badges</h3>
+        <div class="badges" id="badges"></div>
+      </div>
+      <div class="card">
+        <h3>Temps dans l'eau (8 dernières semaines)</h3>
+        <div class="chart-box"><canvas id="myChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>📸 Mon bilan à partager</h3>
+        <p class="muted small">Une carte avec tes chiffres de l'année (sans aucune donnée personnelle) pour donner envie à tes potes de rejoindre le mouvement.</p>
+        <button id="wrappedBtn" class="primary">Générer ma carte</button>
+        <canvas id="wrappedCanvas" width="1080" height="1350" class="wrapped hidden" aria-label="Carte bilan de l'année"></canvas>
+      </div>
+      <div class="card">
+        <h3>Historique</h3>
+        <ul id="history" class="history"></ul>
+      </div>
+      <div class="card">
+        <h3>🔐 Mes données</h3>
+        <p class="muted small">Tes données de santé t'appartiennent. Tu peux les récupérer ou tout effacer, sur ce téléphone et sur le serveur.</p>
+        <div class="row">
+          <button id="myExport" class="secondary">⬇️ Exporter mes données</button>
+          <button id="myConsent" class="ghost">⚙️ Consentement</button>
+          <button id="myDelete" class="ghost danger-text">🗑️ Effacer toutes mes données</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DASHBOARD SURFRIDER ============ -->
+    <section id="view-surfrider" class="view">
+      <div class="card">
+        <h2>Tableau de bord Surfrider</h2>
+        <p class="muted">Données agrégées de toutes les sessions remontées : exposition des pratiquants, pollutions observées, symptômes déclarés.</p>
+        <p class="small" id="dashSource"></p>
+        <div class="row">
+          <label class="grow">Spot
+            <select id="dashSpot"><option value="">Tous les spots</option></select>
+          </label>
+          <label class="grow">Période
+            <select id="dashPeriod">
+              <option value="0">Toute la période</option>
+              <option value="30">30 derniers jours</option>
+              <option value="90">3 derniers mois</option>
+              <option value="365">12 derniers mois</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <button id="exportCsv" class="secondary">⬇️ Export CSV</button>
+          <button id="exportJson" class="secondary">⬇️ Export JSON</button>
+          <button id="demoBtn" class="ghost">🎲 Données de démo</button>        </div>
+      </div>
+      <div class="kpis" id="dashKpis"></div>
+      <div class="card">
+        <h3>Carte des sessions <span class="muted small">(couleur = pollution signalée)</span></h3>
+        <div id="map"></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>Sessions par mois (été vs hors été)</h3><div class="chart-box"><canvas id="chMonth"></canvas></div></div>
+        <div class="card"><h3>Heures d'exposition par spot</h3><div class="chart-box"><canvas id="chSpot"></canvas></div></div>
+        <div class="card"><h3>Pollutions signalées</h3><div class="chart-box"><canvas id="chPollution"></canvas></div></div>
+        <div class="card"><h3>Symptômes déclarés après session</h3><div class="chart-box"><canvas id="chHealth" role="img" aria-label="Répartition des symptômes déclarés"></canvas></div></div>
+      </div>
+      <div class="card">
+        <h3>🌧️ Symptômes après la pluie vs par temps sec</h3>
+        <div class="chart-box"><canvas id="chRain" role="img" aria-label="Taux de symptômes après la pluie comparé au temps sec"></canvas></div>
+        <p class="small" id="rainReading"></p>
+      </div>
+      <div class="card callout">
+        <strong>💡 Argument plaidoyer :</strong> <span id="advocacy"></span>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="profileDlg">
+    <form method="dialog">
+      <h3>Mon profil de waterman</h3>
+      <label>Prénom / pseudo <input id="pName" required autocomplete="nickname"></label>
+      <p class="muted small">🔒 Ton pseudo reste sur ton téléphone : il n'est jamais envoyé.</p>
+      <label>Ville <input id="pCity" autocomplete="address-level2"></label>
+      <details class="consent">
+        <summary>Ce que l'on partage avec Surfrider</summary>
+        <ul class="small">
+          <li><strong>Envoyé</strong> : spot, date et durée, conditions météo, fréquentation, produits, pollution observée, symptômes déclarés.</li>
+          <li><strong>Jamais envoyé</strong> : ton pseudo, ton e-mail, ta position GPS.</li>
+          <li><strong>Pourquoi</strong> : prouver le besoin d'une surveillance des eaux toute l'année (plaidoyer européen de Surfrider).</li>
+          <li><strong>Tes droits</strong> : exporter ou effacer toutes tes données à tout moment, dans « Mon suivi ».</li>
+        </ul>
+      </details>
+      <label class="check"><input type="checkbox" id="pConsent"> J'accepte de partager mes sessions anonymes, y compris mes symptômes, avec Surfrider</label>
+      <div class="row"><button class="primary grow" value="ok">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <footer>Nuit de l'Info 2020 · Sujet Surfrider Foundation Europe · Données météo marine : Open-Meteo</footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
